@@ -272,22 +272,17 @@ class OVLSolver(object):
 
         module_dir = os.path.dirname(os.path.realpath(__file__))
         module_name = os.path.basename(module_dir)
-        if platform.system() == "Windows":
-            # HACK
-            avl_lib_so_file = glob.glob(os.path.join(module_dir, "libavl*.pyd"))[0]
-            print("avl_lib_so_file", avl_lib_so_file)
-            if len(avl_lib_so_file) == 0:
-                # print the contents of the module dir
-                print("module_dir", module_dir)
-                print(glob.glob(os.path.join(module_dir, "*")))
-                raise RuntimeError("no dyanmic library found")
-        else:
-            avl_lib_so_file = glob.glob(os.path.join(module_dir, "libavl*.so"))[0]
+        ext = "pyd" if platform.system() == "Windows" else "so"
+        # Search module_dir first, then build subdirs (for meson-python editable installs)
+        search_dirs = [module_dir] + glob.glob(os.path.join(os.path.dirname(module_dir), "build", "*"))
+        so_files = []
+        for d in search_dirs:
+            so_files.extend(glob.glob(os.path.join(d, f"libavl*.{ext}")))
+        if not so_files:
+            raise RuntimeError(f"no dynamic library found in {search_dirs}")
+        avl_lib_so_full_path = so_files[0]
 
-        # # get just the file name
-        avl_lib_so_file = os.path.basename(avl_lib_so_file)
-
-        self.avl = MExt.MExt("libavl", module_name, "optvl", lib_so_file=avl_lib_so_file, debug=debug)._module
+        self.avl = MExt.MExt("libavl", module_name, "optvl", lib_so_full_path=avl_lib_so_full_path, debug=debug)._module
 
         # Initialize AVL
         self.avl.avl()

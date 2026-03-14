@@ -35,16 +35,20 @@ class MExt(object):
     Load a unique copy of a module that can be treated as a "class instance".
     """
 
-    def __init__(self, libName, packageName, pip_name, lib_so_file=None, debug=False):
-        if lib_so_file is None:
-            lib_so_file = f"{libName}.so"
+    def __init__(self, libName, packageName, pip_name, lib_so_file=None, lib_so_full_path=None, debug=False):
+        if lib_so_full_path is not None:
+            srcpath = lib_so_full_path
+            so_dir = os.path.dirname(srcpath)
+        else:
+            if lib_so_file is None:
+                lib_so_file = f"{libName}.so"
+            spec = find_spec(packageName)
+            so_dir = spec.submodule_search_locations[0]
+            srcpath = os.path.join(so_dir, lib_so_file)
 
         tmpdir = tempfile.gettempdir()
         self.name = libName
         self.debug = debug
-        # first find the "real" module on the "real" syspath
-        spec = find_spec(packageName)
-        srcpath = os.path.join(spec.submodule_search_locations[0], lib_so_file)
         # now create a temp directory for the bogus package
         self._pkgname, self._pkgdir = _tmp_pkg(tmpdir)
         # copy the original module to the new package
@@ -52,7 +56,7 @@ class MExt(object):
         if platform.system() == "Darwin":
             # create a sym link to the orginal module .dylibs folder
             blas_libs_dir = ".dylibs"
-            source_path = os.path.join(spec.submodule_search_locations[0], blas_libs_dir)
+            source_path = os.path.join(so_dir, blas_libs_dir)
             target_path = os.path.join(self._pkgdir, blas_libs_dir)
 
             if not os.path.exists(target_path) and os.path.exists(source_path):
@@ -61,7 +65,7 @@ class MExt(object):
 
         elif platform.system() == "Linux":
             blas_libs_dir = f"{pip_name}.libs"
-            source_path = os.path.join(spec.submodule_search_locations[0], "..", blas_libs_dir)
+            source_path = os.path.join(so_dir, "..", blas_libs_dir)
             target_path = os.path.join("/tmp", blas_libs_dir)
 
             if not os.path.exists(target_path) and os.path.exists(source_path):
@@ -70,7 +74,7 @@ class MExt(object):
         else:
             # raise NotImplementedError("platform not supported")
             print(tmpdir)
-            srcpath = os.path.join(spec.submodule_search_locations[0], "libavl.cp39-win_amd64.dll.a")
+            srcpath = os.path.join(so_dir, "libavl.cp39-win_amd64.dll.a")
             pass
         
         # add the directory containing the new package to the search path
